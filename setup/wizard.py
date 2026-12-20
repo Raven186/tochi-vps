@@ -24,6 +24,7 @@ AGENTS = HOME / ".bb/agents"
 PLUGINS = ("kb-memory", "reminders", "token-budget", "tochi-telegram")
 AGENTS_SOURCE = "git:https://github.com/denya/bb-plugin-agents.git@5d43df05ed6fe7c3032db1ecb4b3b61b0f719ffe"
 PROVIDERS = {"1": ("codex", "codex"), "2": ("claude-code", "codex"), "3": ("claude-code", "claude-code")}
+BB_MODE = "3"  # prepare.sh installs Codex only for T3.
 ROLES = {
     "research": "Поиск источников, сравнение вариантов и проверка утверждений. Отделяй факт от мнения, указывай дату и ссылки.",
     "career": "Вакансии, резюме и собеседования. Используй только подтверждённый опыт. Отклики готовь как черновики.",
@@ -99,7 +100,7 @@ def match_owner(update, code):
 
 def pair(token, username, existing=None):
     if api(token, "getWebhookInfo").get("url"):
-        raise SetupError("У бота уже есть webhook. Для Точи создайте отдельного бота в @BotFather.")
+        raise SetupError("У бота уже есть webhook. Для Диогена создайте отдельного бота в @BotFather.")
     code = secrets.token_urlsafe(20)
     print(f"Откройте на своём телефоне https://t.me/{username}?start={code}")
     print("Нажмите Start в личке. Ссылка действует 5 минут, никому её не пересылайте.")
@@ -180,14 +181,15 @@ def login(provider):
         raise SetupError(f"Вход в {provider} не подтверждён. Повторите sudo bash install.sh.")
 
 
-def profile():
+def profile(mode=None):
     if PROFILE.exists():
         return json.loads(PROFILE.read_text())
-    print("Кто будет отвечать и выполнять задачи?")
-    print("  1. Codex для всего   2. Claude Code + Codex   3. Claude Code для всего")
-    mode = input("Выберите 1, 2 или 3 [1]: ").strip() or "1"
-    if mode not in PROVIDERS:
-        raise SetupError("Допустимы 1, 2 или 3.")
+    if mode is None:
+        print("Кто будет отвечать и выполнять задачи?")
+        print("  1. Codex для всего   2. Claude Code + Codex   3. Claude Code для всего")
+        mode = input("Выберите 1, 2 или 3 [1]: ").strip() or "1"
+        if mode not in PROVIDERS:
+            raise SetupError("Допустимы 1, 2 или 3.")
     tz = input("Часовой пояс, например Europe/Berlin [UTC]: ").strip() or "UTC"
     try:
         ZoneInfo(tz)
@@ -323,12 +325,12 @@ def setup(smoke):
     if smoke:
         if PROFILE.exists() or (PRIVATE / "token").exists():
             raise SetupError("Тестовая установка требует чистой учётной записи.")
-        details = {"mode": "1", "tz": "UTC", "name": "Demo"}
+        details = {"mode": BB_MODE, "tz": "UTC", "name": "Demo"}
         username = "demo_bot"
     else:
         if not sys.stdin.isatty():
             raise SetupError("Нужен терминал для защищённого ввода ключей.")
-        details = profile()
+        details = profile(BB_MODE)
         for provider in dict.fromkeys(PROVIDERS[details["mode"]]):
             login(provider)
         username = telegram()
@@ -344,7 +346,7 @@ def setup(smoke):
         linear_board.offer(sys.modules[__name__], "bb")
     activate(details, username, smoke)
     if not smoke:
-        command(["tg-send", "Точи подключён. Напишите «Привет, давай настроим тебя под меня»."])
+        command(["tg-send", "Диоген подключён. Напишите «Привет, давай настроим тебя под меня»."])
         print(f"Бот https://t.me/{username} подключён. Напишите ему для проверки модели.")
 
 
@@ -358,7 +360,7 @@ def routines(args):
         raise SetupError("Не найден личный проект BB.")
     existing = json.loads(bb("automation", "list", "--project", project, "--json"))
     for key, spec in templates.items():
-        name = "Tochi · " + spec["name"]
+        name = "Диоген · " + spec["name"]
         entry = next((item for item in existing if item["name"] == name), None)
         if not args:
             state = "вкл" if entry and entry["enabled"] else "выкл"
@@ -430,10 +432,13 @@ def main(argv):
         print(linear_board.summary(this))
         accounts = int(MAIL.exists()) + len(list((CONF / "mail.d").glob("*.json")))
         print("Почта, настроено ящиков:", accounts)
-    elif argv and argv[0] in {"bb", "t3", "mail-read", "mail-watch", "codex", "claude", "tg-send", "tochi-linear", "tochi-memory", "tg-flow"}:
+    elif argv and (argv[0] in {"bb", "t3", "mail-read", "mail-watch", "claude", "tg-send", "tochi-linear", "tochi-memory", "tg-flow"}
+                   or (argv[0] == "codex" and engine == "t3")):
         os.execvp(argv[0], argv)
     else:
-        raise SetupError("Команды: sudo tochi status | mail [имя] | mail-watch | linear | routines | t3 … | bb … | mail-read … | claude … | codex … | tg-send …")
+        codex = "codex … | " if engine == "t3" else ""
+        raise SetupError("Команды: sudo tochi status | mail [имя] | mail-watch | linear | routines | t3 … | bb … | "
+                         f"mail-read … | claude … | {codex}tg-send …")
 
 
 if __name__ == "__main__":

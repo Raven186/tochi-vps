@@ -20,14 +20,14 @@ fi
 export npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
 engine=${1:-bb}
 echo "$engine" >.config/tochi/engine
-packages=(@openai/codex@0.175.0 @anthropic-ai/claude-code@2.1.325)
+packages=(@anthropic-ai/claude-code@2.1.325)
 if [[ $engine == t3 ]]; then
-    packages+=(t3@0.1.14-nightly.20261203.5677)
+    packages+=(@openai/codex@0.175.0 t3@0.1.14-nightly.20261203.5677)
 else
     packages+=(bb-app@0.51.0)
 fi
 npm install --global --prefix "$HOME/.local" "${packages[@]}"
-codex --version
+if [[ $engine == t3 ]]; then codex --version; fi
 claude --version
 for tool in tg-send mail-read mail-watch watchdog; do
     if [[ $engine == t3 && ( $tool == tg-send || $tool == watchdog ) ]]; then continue; fi

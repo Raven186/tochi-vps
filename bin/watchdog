@@ -123,7 +123,7 @@ def notify(home, path, issues, now):
     state["delay"] = min(3600, state.get("delay", 300) * 2)
     state["retry"] = now + state["delay"]
     save(path, state)
-    message = "Tochi снова работает." if not issues else "Проверка Tochi\n" + "\n".join(
+    message = "Диоген снова работает." if not issues else "Проверка Диогена\n" + "\n".join(
         "• " + PROBLEMS[issue] for issue in issues
     )
     result = run(home / ".local/bin/tg-send", "--plain", "--request-id", state["id"], "-",

@@ -89,6 +89,12 @@ class WizardTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(w.SetupError):
             w.profile()
 
+    @patch("builtins.input", side_effect=["UTC", ""])
+    def test_bb_profile_uses_only_claude(self, prompt):
+        details = w.profile(w.BB_MODE)
+        self.assertEqual(set(w.PROVIDERS[details["mode"]]), {"claude-code"})
+        self.assertEqual(prompt.call_count, 2)
+
     @patch("wizard.bb", return_value='[{"id":"fallback"}]')
     def test_fallback_model(self, *_):
         self.assertEqual(w.choose_model("codex"), "fallback")

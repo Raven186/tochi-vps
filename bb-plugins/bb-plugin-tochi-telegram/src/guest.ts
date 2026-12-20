@@ -46,7 +46,7 @@ export function guestArticle(queryId: string, content: Record<string, unknown>) 
     guest_query_id: queryId,
     result: {
       type: "article", id: createHash("sha1").update(queryId).digest("hex").slice(0, 32),
-      title: "Точи", input_message_content: content,
+      title: "Диоген", input_message_content: content,
     },
   };
 }
